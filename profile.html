@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - Family Reminders</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.2.1/css/all.min.css">
+    <link rel="stylesheet" href="common.css">
+    <style>
+        /* Profile specific styles */
+        .profile-header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+        }
+        .profile-pic-container {
+            position: relative;
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 10px;
+        }
+        #profile-pic-display {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            border: 5px solid var(--primary-color);
+            object-fit: cover;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        #profile-pic-label {
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+            background: var(--secondary-color);
+            color: var(--text-light);
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 2px solid var(--card-bg);
+        }
+        #profile-pic { display: none; }
+        
+        .profile-header h2 { font-size: 1.5rem; font-weight: 600; }
+        .profile-header p { font-size: 1rem; color: #777; }
+        
+        #message {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            padding: 10px;
+            border-radius: 8px;
+            display: none;
+        }
+        #message.success { background: #d4edda; color: #155724; display: block; }
+        #message.error { background: #f8d7da; color: #721c24; display: block; }
+    </style>
+</head>
+<body>
+
+    <div class="sidenav-overlay" id="sidenav-overlay"></div>
+    <nav class="sidenav" id="sidenav">
+        <div class="sidenav-header">
+            <img src="https://via.placeholder.com/70" alt="User" id="nav-user-pic">
+            <h3 id="nav-user-name" data-lang-key="nav_hello">Hello, User</h3>
+            <p id="nav-user-email">user@example.com</p>
+        </div>
+        <ul class="sidenav-menu">
+            <li><a href="dashboard.html"><i class="fa-solid fa-house"></i> <span data-lang-key="nav_dashboard">Dashboard</span></a></li>
+            <li><a href="calendar.html"><i class="fa-solid fa-calendar-days"></i> <span data-lang-key="nav_calendar">Calendar</span></a></li>
+            <li><a href="archive.html"><i class="fa-solid fa-box-archive"></i> <span data-lang-key="nav_archive">Archived Events</span></a></li>
+            <li><a href="profile.html"><i class="fa-solid fa-user-pen"></i> <span data-lang-key="nav_profile">My Profile</span></a></li>
+            <li class="logout-link"><a href="#" id="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> <span data-lang-key="nav_logout">Logout</span></a></li>
+        </ul>
+    </nav>
+
+    <header class="app-header">
+        <div class="app-header-left">
+            <button class="menu-btn" id="menu-btn"><i class="fa-solid fa-bars"></i></button>
+            <h1 data-lang-key="profile_title">My Profile</h1>
+        </div>
+        <div class="app-header-right">
+            <select id="language-switcher" onchange="changeLanguage()">
+                <option value="en">English</option>
+                <option value="ta">தமிழ்</option>
+            </select>
+        </div>
+    </header>
+
+    <main class="main-container">
+        
+        <div class="profile-header">
+            <div class="profile-pic-container">
+                <img src="https://via.placeholder.com/120" alt="Profile Picture" id="profile-pic-display">
+                <label for="profile-pic" id="profile-pic-label"><i class="fa-solid fa-camera"></i></label>
+            </div>
+            <h2 id="profile-name-display">Loading...</h2>
+            <p id="profile-email-display">Loading...</p>
+        </div>
+        
+        <form id="profile-form" class="card">
+            <input type="file" id="profile-pic" accept="image/*">
+            <small id="upload-status" style="display: none; color: #555; text-align: center; margin-bottom: 10px;"></small>
+
+            <div class="input-group">
+                <label for="profile-name" data-lang-key="profile_name_label">Your Name</label>
+                <input type="text" id="profile-name" required>
+            </div>
+            
+            <div class="input-group">
+                <label for="profile-dob" data-lang-key="profile_dob_label">Your Date of Birth</label>
+                <input type="date" id="profile-dob" required>
+            </div>
+            
+            <div class="input-group">
+                <label for="profile-email" data-lang-key="profile_email_label">Email</label>
+                <input type="email" id="profile-email" disabled>
+            </div>
+            
+            <button type="submit" class="btn-primary" id="save-profile-btn" data-lang-key="profile_save_btn">Save Changes</button>
+        </form>
+        
+        <div id="message"></div>
+        
+    </main>
+
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-messaging-compat.js"></script>
+    
+    <script src="common.js"></script>
+
+    <script>
+        // !!! CLOUDINARY DETAILS-ஐ இங்கே PASTE செய்யவும் !!!
+        const CLOUDINARY_CLOUD_NAME = "dk7tldvvb";
+        const CLOUDINARY_UPLOAD_PRESET = "ai_academicy_unsigned";
+        const CLOUDINARY_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`;
+        
+        const messageEl = document.getElementById('message');
+        const saveBtn = document.getElementById('save-profile-btn');
+        const profilePicInput = document.getElementById('profile-pic');
+        const profilePicDisplay = document.getElementById('profile-pic-display');
+        const uploadStatus = document.getElementById('upload-status');
+        let newPhotoURL = null;
+
+        // This function is called by common.js after user is verified
+        function initPage() {
+            loadUserProfile();
+        }
+
+        function showMessage(type, text) {
+            messageEl.textContent = text;
+            messageEl.className = type;
+        }
+        
+        async function loadUserProfile() {
+            document.getElementById('profile-name').value = currentUser.displayName || '';
+            document.getElementById('profile-email').value = currentUser.email || '';
+            document.getElementById('profile-name-display').textContent = currentUser.displayName || 'User';
+            document.getElementById('profile-email-display').textContent = currentUser.email || '';
+            
+            if (currentUser.photoURL) {
+                profilePicDisplay.src = currentUser.photoURL;
+                newPhotoURL = currentUser.photoURL; // Store current URL
+            }
+
+            try {
+                const userDoc = await db.collection('users').doc(currentUser.uid).get();
+                if (userDoc.exists) {
+                    const userData = userDoc.data();
+                    if (userData.dob) {
+                        document.getElementById('profile-dob').value = userData.dob;
+                    }
+                }
+            } catch (error) {
+                console.error("Error loading user data: ", error);
+            }
+        }
+        
+        // --- Image Upload ---
+        profilePicInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                uploadImage(file);
+            }
+        });
+
+        async function uploadImage(file) {
+            uploadStatus.textContent = getLangText('uploading_image');
+            uploadStatus.style.display = 'block';
+            saveBtn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+            try {
+                const response = await fetch(CLOUDINARY_URL, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                uploadStatus.textContent = getLangText('image_uploaded');
+                newPhotoURL = data.secure_url; // Store new URL
+                profilePicDisplay.src = newPhotoURL; // Show preview
+            } catch (error) {
+                console.error('Image upload error:', error);
+                uploadStatus.textContent = 'Upload failed.';
+            } finally {
+                saveBtn.disabled = false;
+            }
+        }
+
+        // --- Save Profile Logic ---
+        document.getElementById('profile-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            saveBtn.disabled = true;
+            saveBtn.textContent = getLangText('profile_saving');
+            
+            try {
+                const newName = document.getElementById('profile-name').value;
+                const newDOB = document.getElementById('profile-dob').value;
+                
+                // 1. Update Firebase Auth Profile
+                await currentUser.updateProfile({
+                    displayName: newName,
+                    photoURL: newPhotoURL // Use the stored newPhotoURL
+                });
+                
+                // 2. Update Firestore 'users' collection
+                await db.collection('users').doc(currentUser.uid).set({
+                    name: newName,
+                    dob: newDOB,
+                    photoURL: newPhotoURL,
+                }, { merge: true });
+                
+                showMessage('success', getLangText('profile_success'));
+                document.getElementById('profile-name-display').textContent = newName;
+                document.getElementById('nav-user-name').textContent = `${getLangText('nav_hello')}, ${newName}`; // Update nav
+                if(newPhotoURL) document.getElementById('nav-user-pic').src = newPhotoURL; // Update nav pic
+                uploadStatus.style.display = 'none';
+
+            } catch (error) {
+                console.error("Error updating profile: ", error);
+                showMessage('error', error.message);
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.textContent = getLangText('profile_save_btn');
+            }
+        });
+
+    </script>
+</body>
+</html>

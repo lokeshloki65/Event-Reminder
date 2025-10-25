@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome - Family Reminders</title>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-auth-compat.js"></script>
+    <style>
+        /* --- Global Styles & Animations --- */
+        :root {
+            --primary-color: #6a11cb;
+            --secondary-color: #2575fc;
+            --bg-color: #f0f2f5;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --text-light: #f4f4f4;
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes backgroundGradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(-45deg, var(--primary-color), var(--secondary-color), #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: backgroundGradient 15s ease infinite;
+            color: var(--text-color);
+            line-height: 1.6;
+        }
+
+        /* --- Main Container --- */
+        .container {
+            width: 90%;
+            max-width: 400px;
+            background: var(--card-bg);
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        /* --- Header --- */
+        .header {
+            padding: 30px 20px;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .header h1 {
+            color: var(--primary-color);
+            font-weight: 700;
+            font-size: 1.8rem;
+        }
+
+        /* --- Form Toggle --- */
+        .toggle-tabs {
+            display: flex;
+            border-bottom: 1px solid #eee;
+        }
+
+        .toggle-tabs button {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: transparent;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            color: #aaa;
+            transition: all 0.3s ease;
+            border-bottom: 3px solid transparent;
+        }
+
+        .toggle-tabs button.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+        }
+
+        /* --- Form Container --- */
+        .form-container {
+            padding: 30px;
+        }
+
+        .form-content {
+            display: none;
+        }
+
+        .form-content.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+            font-size: 0.9rem;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(106, 17, 203, 0.2);
+        }
+
+        /* --- Button --- */
+        .btn-submit {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(45deg, var(--primary-color), var(--secondary-color));
+            color: var(--text-light);
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        /* --- Message/Error --- */
+        #message {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            padding: 10px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        #message.success {
+            background: #d4edda;
+            color: #155724;
+            display: block;
+        }
+
+        #message.error {
+            background: #f8d7da;
+            color: #721c24;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h1>Family Reminders</h1>
+        </div>
+
+        <div class="toggle-tabs">
+            <button id="login-tab-btn" class="active" onclick="showForm('login')">Login</button>
+            <button id="register-tab-btn" onclick="showForm('register')">Register</button>
+        </div>
+
+        <div class="form-container">
+            <form id="login-form" class="form-content active">
+                <div class="input-group">
+                    <label for="login-email">Email</label>
+                    <input type="email" id="login-email" required>
+                </div>
+                <div class="input-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" required>
+                </div>
+                <button type="submit" class="btn-submit">Login</button>
+            </form>
+
+            <form id="register-form" class="form-content">
+                <div class="input-group">
+                    <label for="reg-name">Your Name</label>
+                    <input type="text" id="reg-name" required>
+                </div>
+                <div class="input-group">
+                    <label for="reg-dob">Your Date of Birth</label>
+                    <input type="date" id="reg-dob" required>
+                </div>
+                <div class="input-group">
+                    <label for="reg-email">Email</label>
+                    <input type="email" id="reg-email" required>
+                </div>
+                <div class="input-group">
+                    <label for="reg-password">Password (Min. 6 characters)</label>
+                    <input type="password" id="reg-password" required>
+                </div>
+                <button type="submit" class="btn-submit">Register</button>
+            </form>
+
+            <div id="message"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- Firebase Configuration ---
+        // !!! உங்கள் FIREBASE CONFIG-ஐ இங்கே PASTE செய்யவும் !!!
+        const firebaseConfig = {
+             apiKey: "AIzaSyDBlIuSx0xGslCd5JuR1ZI_s5tnOJEwrrg",
+  authDomain: "vel-agrii.firebaseapp.com",
+  projectId: "vel-agrii",
+  storageBucket: "vel-agrii.firebasestorage.app",
+  messagingSenderId: "959442417893",
+  appId: "1:959442417893:web:0a53d2a846f12dcbdc7c0c",
+  measurementId: "G-NPNW6C5EZ4"
+};
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+
+        // --- UI Toggle Logic ---
+        const loginForm = document.getElementById('login-form');
+        const registerForm = document.getElementById('register-form');
+        const loginTab = document.getElementById('login-tab-btn');
+        const registerTab = document.getElementById('register-tab-btn');
+        const messageEl = document.getElementById('message');
+
+        function showForm(formName) {
+            messageEl.style.display = 'none';
+            if (formName === 'login') {
+                loginForm.classList.add('active');
+                registerForm.classList.remove('active');
+                loginTab.classList.add('active');
+                registerTab.classList.remove('active');
+            } else {
+                loginForm.classList.remove('active');
+                registerForm.classList.add('active');
+                loginTab.classList.remove('active');
+                registerTab.classList.add('active');
+            }
+        }
+
+        // --- Show Message Utility ---
+        function showMessage(type, text) {
+            messageEl.textContent = text;
+            messageEl.className = type; // 'success' or 'error'
+        }
+
+        // --- Register Logic ---
+        registerForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('reg-name').value;
+            const dob = document.getElementById('reg-dob').value;
+            const email = document.getElementById('reg-email').value;
+            const password = document.getElementById('reg-password').value;
+
+            if (!name || !dob) {
+                showMessage('error', 'Please enter your name and date of birth.');
+                return;
+            }
+
+            auth.createUserWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    // Signed in 
+                    const user = userCredential.user;
+                    
+                    // Update profile (This only saves display name, DOB needs Firestore)
+                    // We will save DOB and other details in profile.html for simplicity
+                    // or ideally, we'd save it to Firestore here.
+                    // For now, just update display name.
+                    user.updateProfile({
+                        displayName: name
+                    }).then(() => {
+                        // Store DOB in localStorage to be picked up by profile page
+                        // In a real app, we'd add this to a 'users' collection in Firestore
+                        localStorage.setItem('userDOB', dob);
+                        
+                        showMessage('success', 'Registration successful! Redirecting to login...');
+                        setTimeout(() => {
+                            showForm('login');
+                            loginForm.querySelector('#login-email').value = email;
+                            showMessage('success', 'Please login with your new account.');
+                        }, 2000);
+                    });
+                })
+                .catch((error) => {
+                    showMessage('error', error.message);
+                });
+        });
+
+        // --- Login Logic ---
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+
+            auth.signInWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    // Signed in
+                    showMessage('success', 'Login successful! Redirecting...');
+                    setTimeout(() => {
+                        window.location.href = 'dashboard.html';
+                    }, 1500);
+                })
+                .catch((error) => {
+                    showMessage('error', error.message);
+                });
+        });
+
+        // --- Check if already logged in ---
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                // User is already logged in, redirect to dashboard
+                console.log('User already logged in, redirecting...');
+                window.location.href = 'dashboard.html';
+            }
+        });
+
+    </script>
+</body>
+</html>

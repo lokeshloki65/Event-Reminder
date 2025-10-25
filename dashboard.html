@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Family Reminders</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.2.1/css/all.min.css">
+    <link rel="stylesheet" href="common.css">
+    <style>
+        /* Page-specific styles */
+        .event-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            gap: 15px;
+            margin-bottom: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .event-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+        }
+        .event-card-date {
+            background: linear-gradient(45deg, var(--primary-color), var(--secondary-color));
+            color: var(--text-light);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            font-weight: 700;
+            min-width: 70px;
+        }
+        .event-card-date .day { font-size: 1.8rem; display: block; line-height: 1; }
+        .event-card-date .month { font-size: 0.9rem; display: block; text-transform: uppercase; }
+        .event-card-info h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+        .event-card-info p {
+            font-size: 0.9rem;
+            color: #777;
+        }
+        .event-card-placeholder {
+            text-align: center;
+            padding: 40px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            color: #888;
+            font-size: 1rem;
+            border: 2px dashed #ddd;
+        }
+        
+        /* Event Detail View */
+        #view-event-content { text-align: center; }
+        
+        /* Modal திறக்கும்போது அனிமேஷன் */
+        .modal-overlay.active .modal-content {
+            animation: modal-pop-in 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes modal-pop-in {
+            0% {
+                opacity: 0;
+                transform: scale(0.8) translateY(20px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        #event-detail-img {
+            width: 130px; 
+            height: 130px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin: 0 auto 15px;
+            border: 6px solid;
+            border-image: linear-gradient(45deg, var(--primary-color), var(--secondary-color)) 1;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        #event-detail-age {
+            font-size: 1.4rem; 
+            font-weight: 700;
+            color: var(--text-color);
+            margin-bottom: 5px;
+        }
+        
+        #event-detail-date {
+            font-size: 1rem;
+            color: #777;
+            margin-bottom: 25px; 
+        }
+
+        /* --- Countdown Timer Styles --- */
+        #event-detail-countdown-container {
+            margin-bottom: 25px;
+        }
+
+        #event-detail-countdown {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 0 auto;
+        }
+
+        .countdown-item {
+            background: linear-gradient(145deg, #f0f0f0, #ffffff);
+            box-shadow: 5px 5px 10px #d9d9d9, -5px -5px 10px #ffffff;
+            border-radius: 12px;
+            width: 70px;
+            height: 70px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            animation: countdown-pop 0.5s ease-out forwards;
+            opacity: 0; 
+        }
+        
+        .countdown-item:nth-child(1) { animation-delay: 0.2s; }
+        .countdown-item:nth-child(2) { animation-delay: 0.3s; }
+        .countdown-item:nth-child(3) { animation-delay: 0.4s; }
+        .countdown-item:nth-child(4) { animation-delay: 0.5s; }
+
+        @keyframes countdown-pop {
+            0% { opacity: 0; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        .countdown-item span {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--primary-color);
+            line-height: 1;
+        }
+
+        .countdown-item p {
+            font-size: 0.75rem;
+            color: #555;
+            margin: 0;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        
+        #countdown-expired {
+            display: none;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--primary-color);
+            padding: 20px 0;
+            animation: modal-pop-in 0.5s;
+        }
+
+        #event-detail-history {
+            font-size: 0.9rem;
+            color: #333;
+            line-height: 1.7;
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: left;
+        }
+
+        /* Dark mode-க்கான Countdown styles */
+        body.dark-mode .countdown-item {
+            background: linear-gradient(145deg, #2e2e2e, #363636);
+            box-shadow: 5px 5px 10px #252525, -5px -5px 10px #3d3d3d;
+        }
+        body.dark-mode .countdown-item span { color: var(--secondary-color); }
+        body.dark-mode .countdown-item p { color: #aaa; }
+        body.dark-mode #countdown-expired { color: var(--secondary-color); }
+        body.dark-mode #event-detail-history { background: #2b2b2b; }
+
+        /* --- அலாரம் Modal Styles & Shake Animation --- */
+        .alarm-modal {
+            max-width: 400px;
+            border-top: 5px solid var(--primary-color);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        #reminder-alarm-body {
+            font-size: 1.1rem;
+            padding: 20px 0;
+            line-height: 1.6;
+            text-align: center;
+        }
+        
+        @keyframes shake-alarm {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-6px); }
+            100% { transform: translateX(0); }
+        }
+
+        .shake {
+            animation: shake-alarm 0.4s ease-in-out;
+        }
+
+        /* --- Celebration Modal Styles --- */
+        .celebration-modal {
+            max-width: 450px;
+            border-top: 5px solid #FFD700; /* Gold color */
+            text-align: center;
+        }
+        #celebration-title-icon {
+            font-size: 2.5rem;
+            color: #FFD700;
+            margin-bottom: 10px;
+            animation: tada-anim 1.5s ease-out infinite;
+        }
+        #celebration-list {
+            list-style: none;
+            padding: 0;
+            margin: 20px 0;
+            text-align: left;
+        }
+        #celebration-list li {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--text-color);
+            padding: 12px 10px;
+            border-bottom: 1px solid #eee;
+        }
+        #celebration-list li:last-child {
+            border-bottom: none;
+        }
+        #celebration-list li i {
+            color: var(--primary-color);
+            margin-right: 15px;
+            width: 20px; /* Icons-ஐ align செய்ய */
+        }
+        body.dark-mode #celebration-list li {
+            border-bottom-color: #444;
+        }
+        @keyframes tada-anim {
+            0% {transform: scale(1);}
+            10%, 20% {transform: scale(0.9) rotate(-3deg);}
+            30%, 50%, 70%, 90% {transform: scale(1.1) rotate(3deg);}
+            40%, 60%, 80% {transform: scale(1.1) rotate(-3deg);}
+            100% {transform: scale(1) rotate(0);}
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidenav-overlay" id="sidenav-overlay"></div>
+    <nav class="sidenav" id="sidenav">
+        <!-- ... (Sidenav HTML மாறவில்லை) ... -->
+        <div class="sidenav-header">
+            <img src="https://via.placeholder.com/70" alt="User" id="nav-user-pic">
+            <h3 id="nav-user-name" data-lang-key="nav_hello">Hello, User</h3>
+            <p id="nav-user-email">user@example.com</p>
+        </div>
+        <ul class="sidenav-menu">
+            <li><a href="dashboard.html"><i class="fa-solid fa-house"></i> <span data-lang-key="nav_dashboard">Dashboard</span></a></li>
+            <li><a href="calendar.html"><i class="fa-solid fa-calendar-days"></i> <span data-lang-key="nav_calendar">Calendar</span></a></li>
+            <li><a href="archive.html"><i class="fa-solid fa-box-archive"></i> <span data-lang-key="nav_archive">Archived Events</span></a></li>
+            <li><a href="profile.html"><i class="fa-solid fa-user-pen"></i> <span data-lang-key="nav_profile">My Profile</span></a></li>
+            <li class="logout-link"><a href="#" id="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> <span data-lang-key="nav_logout">Logout</span></a></li>
+        </ul>
+    </nav>
+
+    <header class="app-header">
+        <!-- ... (Header HTML மாறவில்லை) ... -->
+        <div class="app-header-left">
+            <button class="menu-btn" id="menu-btn"><i class="fa-solid fa-bars"></i></button>
+            <h1 data-lang-key="dashboard_title">Dashboard</h1>
+        </div>
+        <div class="app-header-right">
+            <select id="language-switcher" onchange="changeLanguage()">
+                <option value="en">English</option>
+                <option value="ta">தமிழ்</option>
+            </select>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <!-- ... (Main content HTML மாறவில்லை) ... -->
+        <h2 class="section-title" data-lang-key="upcoming_events">Upcoming Events</h2>
+        <div id="upcoming-events-list">
+            <div class="event-card-placeholder" data-lang-key="loading_events">Loading events...</div>
+        </div>
+    </main>
+
+    <button class="fab" id="add-event-btn" title="Add New Event">
+        <!-- ... (FAB HTML மாறவில்லை) ... -->
+        <i class="fa-solid fa-plus"></i>
+    </button>
+
+    <div class="modal-overlay" id="event-modal">
+        <!-- ... (Add/Edit Modal HTML மாறவில்லை) ... -->
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modal-title" data-lang-key="add_event_title">Add New Event</h2>
+                <button class="modal-close-btn" id="close-event-modal">&times;</button>
+            </div>
+            <form id="event-form">
+                <input type="hidden" id="event-id">
+                <div class="input-group">
+                    <label for="event-name" data-lang-key="event_name_label">Event Name</label>
+                    <input type="text" id="event-name" required>
+                </div>
+                <div class="input-group">
+                    <label for="event-date" data-lang-key="event_date_label">Event Date (Date of Birth)</label>
+                    <input type="date" id="event-date" required>
+                </div>
+                <div class="input-group">
+                    <label for="event-type" data-lang-key="event_type_label">Event Type</label>
+                    <select id="event-type">
+                        <option value="birthday" data-lang-key="event_type_birthday">Birthday</option>
+                        <option value="anniversary" data-lang-key="event_type_anniversary">Anniversary</option>
+                        <option value="other" data-lang-key="event_type_other">Other</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="event-history" data-lang-key="event_history_label">History / Notes</label>
+                    <textarea id="event-history" rows="3"></textarea>
+                </div>
+                <div class="input-group">
+                    <label for="event-image" data-lang-key="event_image_label">Image (Optional)</label>
+                    <input type="file" id="event-image" accept="image/*">
+                    <small id="upload-status" style="display: none;"></small>
+                </div>
+                <div class="input-group">
+                    <label for="reminder-time" data-lang-key="reminder_time_label">Reminder Time</label>
+                    <input type="time" id="reminder-time" value="09:00" required>
+                </div>
+                <div class="input-group">
+                    <input type="checkbox" id="reminder-before" checked>
+                    <label for="reminder-before" data-lang-key="reminder_before_label">Remind one day before</label>
+                </div>
+                <button type="submit" class="btn-primary" id="save-event-btn" data-lang-key="save_event_btn">Save Event</button>
+                <button type="button" class="btn-primary btn-delete" id="delete-event-btn" style="display: none;" data-lang-key="delete_event_btn">Delete Event</button>
+            </form>
+        </div>
+    </div>
+    
+    <div class="modal-overlay" id="view-event-modal">
+        <!-- ... (View Event Modal HTML மாறவில்லை) ... -->
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="event-detail-title">Event Details</h2>
+                <button class="modal-close-btn" id="close-view-modal">&times;</button>
+            </div>
+            <div id="view-event-content">
+                <img id="event-detail-img" src="https://via.placeholder.com/150" alt="Event Image">
+                <h3 id="event-detail-age"></h3>
+                <p id="event-detail-date"></p>
+                <div id="event-detail-countdown-container">
+                    <div id="event-detail-countdown">
+                        <div class="countdown-item">
+                            <span id="countdown-days">0</span>
+                            <p data-lang-key="countdown_days">Days</p>
+                        </div>
+                        <div class="countdown-item">
+                            <span id="countdown-hours">0</span>
+                            <p data-lang-key="countdown_hours">Hours</p>
+                        </div>
+                        <div class="countdown-item">
+                            <span id="countdown-minutes">0</span>
+                            <p data-lang-key="countdown_minutes">Mins</p>
+                        </div>
+                        <div class="countdown-item">
+                            <span id="countdown-seconds">0</span>
+                            <p data-lang-key="countdown_seconds">Secs</p>
+                        </div>
+                    </div>
+                    <p id="countdown-expired" style="display: none;" data-lang-key="countdown_expired">Today is the day! 🎉</p>
+                </div>
+                <p id="event-detail-history"></p>
+                <button type="button" class="btn-primary" id="edit-event-btn-from-view" data-lang-key="edit_event_btn">Edit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- அலாரம் Modal (Snooze) -->
+    <div class="modal-overlay" id="reminder-alarm-modal">
+        <div class="modal-content alarm-modal">
+            <div class="modal-header">
+                <h2 id="reminder-alarm-title" data-lang-key="reminder_title">Reminder!</h2>
+                <button class="modal-close-btn" id="close-reminder-alarm">&times;</button>
+            </div>
+            <div id="reminder-alarm-body">
+                <!-- Notification message will go here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Celebration Modal (App Load-ல் வரும்) -->
+    <div class="modal-overlay" id="celebration-modal">
+        <div class="modal-content celebration-modal">
+            <div class="modal-header">
+                <h2 data-lang-key="celebration_title">Today's Celebrations!</h2>
+                <button class="modal-close-btn" id="close-celebration-modal">&times;</button>
+            </div>
+            <div>
+                <i class="fa-solid fa-champagne-glasses" id="celebration-title-icon"></i>
+                <ul id="celebration-list">
+                    <!-- Events will be added here by JS -->
+                </ul>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Confetti Script Link -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <!-- Firebase SDK Links (மாறவில்லை) -->
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-messaging-compat.js"></script>
+    
+    <!-- உங்கள் Common JS Link -->
+    <script src="common.js"></script>
+
+    <script>
+        // !!! CLOUDINARY DETAILS-ஐ இங்கே PASTE செய்யவும் !!!
+        const CLOUDINARY_CLOUD_NAME = "dk7tldvvb";
+        const CLOUDINARY_UPLOAD_PRESET = "ai_academicy_unsigned";
+        const CLOUDINARY_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`;
+
+        // --- ▼▼▼ முக்கியம் ▼▼▼ ---
+        // !!! உங்கள் VAPID KEY-ஐ SCREENSHOT-ல் இருந்து எடுத்து இங்கே PASTE செய்யவும் !!!
+        const FIREBASE_VAPID_KEY = "BIf1xsr93zQT-Ia7RduLreJEq3NdHcFY3RsGoN9Fkbb9JfpZPggseU8gActZz5NUje7W_onEDUp4NuMIWC6su_M"; // <--- இங்கே PASTE செய்யவும்
+        // --- ▲▲▲ முக்கியம் ▲▲▲ ---
+
+        // Modal Elements
+        const eventModal = document.getElementById('event-modal');
+        const viewModal = document.getElementById('view-event-modal');
+        const closeEventModalBtn = document.getElementById('close-event-modal');
+        const closeViewModalBtn = document.getElementById('close-view-modal');
+        const addEventBtn = document.getElementById('add-event-btn');
+        const eventForm = document.getElementById('event-form');
+        const deleteEventBtn = document.getElementById('delete-event-btn');
+        let currentEditingEventId = null;
+
+        let countdownInterval = null; 
+
+        // --- அலாரம் Modal-க்கான Variables ---
+        const reminderAlarmModal = document.getElementById('reminder-alarm-modal');
+        const closeReminderAlarmBtn = document.getElementById('close-reminder-alarm');
+        let reminderSnoozeInterval = null; 
+        const reminderSound = new Audio('https://cdn.pixabay.com/audio/2022/03/15/audio_51b685a34d.mp3');
+
+        // --- Celebration Modal-க்கான Variables ---
+        const celebrationModal = document.getElementById('celebration-modal');
+        const closeCelebrationModalBtn = document.getElementById('close-celebration-modal');
+        const celebrationListEl = document.getElementById('celebration-list');
+
+        // This function is called by common.js after user is verified
+        function initPage() {
+            fetchEvents();
+            setupNotifications();
+        }
+
+        // This function is called by common.js when language changes
+        function refreshData() {
+            fetchEvents();
+        }
+
+        // --- Modal Logic (மாறவில்லை) ---
+        function openModal(modal) { modal.classList.add('active'); }
+        function closeModal(modal) { modal.classList.remove('active'); }
+
+        addEventBtn.addEventListener('click', () => {
+            eventForm.reset();
+            currentEditingEventId = null;
+            document.getElementById('modal-title').textContent = getLangText('add_event_title');
+            deleteEventBtn.style.display = 'none';
+            document.getElementById('upload-status').style.display = 'none';
+            openModal(eventModal);
+        });
+        
+        closeEventModalBtn.addEventListener('click', () => closeModal(eventModal));
+        
+        closeViewModalBtn.addEventListener('click', () => {
+            closeModal(viewModal);
+            if (countdownInterval) { 
+                clearInterval(countdownInterval); 
+                countdownInterval = null;
+            }
+        });
+
+        closeReminderAlarmBtn.addEventListener('click', () => {
+            if (reminderSnoozeInterval) {
+                clearInterval(reminderSnoozeInterval);
+                reminderSnoozeInterval = null;
+            }
+            reminderAlarmModal.classList.remove('active');
+            document.getElementById('reminder-alarm-modal').querySelector('.modal-content').classList.remove('shake');
+        });
+
+        closeCelebrationModalBtn.addEventListener('click', () => {
+            closeModal(celebrationModal);
+        });
+
+        // --- Cloudinary Image Upload (மாறவில்லை) ---
+        async function uploadImage(file) {
+            const statusEl = document.getElementById('upload-status');
+            statusEl.textContent = getLangText('uploading_image');
+            statusEl.style.display = 'block';
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+            try {
+                const response = await fetch(CLOUDINARY_URL, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                statusEl.textContent = getLangText('image_uploaded');
+                return data.secure_url;
+            } catch (error) {
+                console.error('Image upload error:', error);
+                statusEl.textContent = 'Upload failed.';
+                return null;
+            }
+        }
+
+        // --- Save/Update Event (CRUD) (மாறவில்லை) ---
+        eventForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const saveBtn = document.getElementById('save-event-btn');
+            saveBtn.disabled = true;
+            saveBtn.textContent = getLangText('saving_event');
+            
+            let imageUrl = null;
+            const imageFile = document.getElementById('event-image').files[0];
+            if (imageFile) {
+                imageUrl = await uploadImage(imageFile);
+            }
+
+            const eventData = {
+                name: document.getElementById('event-name').value,
+                date: document.getElementById('event-date').value,
+                type: document.getElementById('event-type').value,
+                history: document.getElementById('event-history').value,
+                reminderTime: document.getElementById('reminder-time').value,
+                remindBefore: document.getElementById('reminder-before').checked,
+                imageUrl: imageUrl || (currentEditingEventId ? document.getElementById('event-detail-img').src : null),
+                userId: currentUser.uid
+            };
+
+            try {
+                if (currentEditingEventId) {
+                    await db.collection('events').doc(currentEditingEventId).update(eventData);
+                } else {
+                    await db.collection('events').add(eventData);
+                }
+                alert(getLangText('event_saved'));
+                closeModal(eventModal);
+                fetchEvents();
+            } catch (error) {
+                console.error('Error saving event: ', error);
+                alert('Error: ' + error.message);
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.textContent = getLangText('save_event_btn');
+            }
+        });
+
+        // --- Helper Function (Days Remaining) (மாறவில்லை) ---
+        function getDaysRemaining(nextOccasion) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const daysRemaining = Math.ceil((nextOccasion - today) / (1000 * 60 * 60 * 24));
+            return daysRemaining;
+        }
+
+        // --- Fetch & Display Events (Celebration Logic உடன்) (மாறவில்லை) ---
+        async function fetchEvents() {
+            const listEl = document.getElementById('upcoming-events-list');
+            listEl.innerHTML = `<div class="event-card-placeholder">${getLangText('loading_events')}</div>`;
+            try {
+                const snapshot = await db.collection('events')
+                                        .where('userId', '==', currentUser.uid)
+                                        .get();
+                
+                const events = [];
+                snapshot.forEach(doc => {
+                    events.push({ id: doc.id, ...doc.data() });
+                });
+                
+                const today = new Date();
+                today.setHours(0, 0, 0, 0); 
+
+                const sortedEvents = events.map(event => {
+                    return { ...event, nextOccasion: getNextOccasion(event.date) };
+                })
+                .filter(event => event.nextOccasion >= today) 
+                .sort((a, b) => a.nextOccasion - b.nextOccasion);
+
+                if (sortedEvents.length === 0) {
+                    listEl.innerHTML = `<div class="event-card-placeholder">${getLangText('no_events')}</div>`;
+                    return;
+                }
+
+                listEl.innerHTML = ''; 
+                sortedEvents.forEach(event => {
+                    listEl.appendChild(createEventCard(event));
+                });
+
+                // --- Celebration Check ---
+                const todaysEvents = sortedEvents.filter(event => getDaysRemaining(event.nextOccasion) === 0);
+                if (todaysEvents.length > 0) {
+                    console.log("Today's Events:", todaysEvents.map(e => e.name));
+                    showCelebrationModal(todaysEvents);
+                    triggerConfetti();
+                }
+            } catch (error) {
+                console.error("Error fetching events: ", error);
+                listEl.innerHTML = `<div class="event-card-placeholder">Error loading events.</div>`;
+            }
+        }
+        
+        function getNextOccasion(eventDateStr) {
+            // ... (இந்த function மாறவில்லை) ...
+            const eventDate = new Date(eventDateStr);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0); 
+            let nextDate = new Date(today.getFullYear(), eventDate.getMonth(), eventDate.getDate());
+            if (nextDate < today) {
+                nextDate.setFullYear(today.getFullYear() + 1);
+            }
+            return nextDate;
+        }
+        
+        function createEventCard(event) {
+            // ... (இந்த function மாறவில்லை) ...
+            const card = document.createElement('div');
+            card.className = 'event-card';
+            card.dataset.id = event.id;
+            const nextOccasion = event.nextOccasion; 
+            const locale = currentLang === 'ta' ? 'ta-IN' : 'en-US';
+            const day = nextOccasion.getDate();
+            const month = nextOccasion.toLocaleDateString(locale, { month: 'short' });
+            const daysRemaining = getDaysRemaining(nextOccasion);
+            let remainingText = '';
+            
+            if (daysRemaining === 0) {
+                remainingText = getLangText('today');
+            } else if (daysRemaining === 1) {
+                remainingText = getLangText('days_left_one');
+            } else {
+                remainingText = getLangText('days_left_other', daysRemaining);
+            }
+
+            card.innerHTML = `
+                <div class="event-card-date">
+                    <span class="day">${day}</span>
+                    <span class="month">${month}</span>
+                </div>
+                <div class="event-card-info">
+                    <h3>${event.name}</h3>
+                    <p>${remainingText}</p>
+                </div>
+            `;
+            card.addEventListener('click', () => openViewModal(event));
+            return card;
+        }
+
+        // --- Countdown Function (மாறவில்லை) ---
+        function startCountdown(targetDate) {
+            const countdownEl = document.getElementById('event-detail-countdown');
+            const expiredEl = document.getElementById('countdown-expired');
+            const daysEl = document.getElementById('countdown-days');
+            const hoursEl = document.getElementById('countdown-hours');
+            const minutesEl = document.getElementById('countdown-minutes');
+            const secondsEl = document.getElementById('countdown-seconds');
+
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+            }
+
+            function updateTimer() {
+                const now = new Date().getTime();
+                const distance = targetDate.getTime() - now; 
+                if (distance <= 0) {
+                    clearInterval(countdownInterval);
+                    countdownEl.style.display = 'none'; 
+                    expiredEl.style.display = 'block';  
+                    expiredEl.textContent = getLangText('countdown_expired') || 'Today is the day! 🎉'; 
+                    return;
+                }
+                countdownEl.style.display = 'flex';
+                expiredEl.style.display = 'none';
+                const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+                daysEl.textContent = days;
+                hoursEl.textContent = String(hours).padStart(2, '0');
+                minutesEl.textContent = String(minutes).padStart(2, '0');
+                secondsEl.textContent = String(seconds).padStart(2, '0');
+            }
+            updateTimer(); 
+            countdownInterval = setInterval(updateTimer, 1000); 
+        }
+        
+        // --- View Modal Function (மாறவில்லை) ---
+        function openViewModal(event) {
+            document.getElementById('event-detail-title').textContent = event.name;
+            document.getElementById('event-detail-img').src = event.imageUrl || 'https://via.placeholder.com/150';
+            const eventDate = new Date(event.date); 
+            const nextOccasionDateOnly = getNextOccasion(event.date); 
+            const reminderTime = event.reminderTime || '09:00'; 
+            const [hours, minutes] = reminderTime.split(':').map(Number);
+            const nextOccasionWithTime = new Date(nextOccasionDateOnly);
+            nextOccasionWithTime.setHours(hours, minutes, 0, 0); 
+            let nthEvent = nextOccasionDateOnly.getFullYear() - eventDate.getFullYear();
+            let ageText = '';
+            if(event.type === 'birthday') {
+                ageText = getLangText('bday_text', nthEvent); 
+            } else if (event.type === 'anniversary') {
+                ageText = getLangText('anniversary_text', nthEvent);
+            } else {
+                ageText = getLangText('other_event_text');
+            }
+            document.getElementById('event-detail-age').textContent = ageText;
+            const locale = currentLang === 'ta' ? 'ta-IN' : 'en-US';
+            document.getElementById('event-detail-date').textContent = `${getLangText('dob_on') || 'On:'} ${eventDate.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' })}`;
+            document.getElementById('event-detail-history').textContent = event.history || getLangText('no_notes') || "No notes added.";
+            startCountdown(nextOccasionWithTime); 
+            const editBtn = document.getElementById('edit-event-btn-from-view');
+            editBtn.onclick = () => {
+                closeModal(viewModal);
+                if (countdownInterval) { 
+                    clearInterval(countdownInterval);
+                    countdownInterval = null;
+                }
+                openEditModal(event);
+            };
+            openModal(viewModal);
+        }
+        
+        function openEditModal(event) {
+            // ... (இந்த function மாறவில்லை) ...
+            eventForm.reset();
+            currentEditingEventId = event.id;
+            document.getElementById('modal-title').textContent = getLangText('edit_event_title');
+            document.getElementById('event-id').value = event.id;
+            document.getElementById('event-name').value = event.name;
+            document.getElementById('event-date').value = event.date;
+            document.getElementById('event-type').value = event.type;
+            document.getElementById('event-history').value = event.history;
+            document.getElementById('reminder-time').value = event.reminderTime || '09:00';
+            document.getElementById('reminder-before').checked = event.remindBefore;
+            document.getElementById('upload-status').style.display = 'none';
+            deleteEventBtn.style.display = 'block';
+            deleteEventBtn.onclick = () => deleteEvent(event.id);
+            openModal(eventModal);
+        }
+        
+        async function deleteEvent(id) {
+            // ... (இந்த function மாறவில்லை) ...
+            if (confirm('Are you sure you want to delete this event?')) {
+                try {
+                    await db.collection('events').doc(id).delete();
+                    alert(getLangText('event_deleted'));
+                    closeModal(eventModal);
+                    fetchEvents();
+                } catch (error) {
+                    console.error("Error deleting event: ", error);
+                    alert('Error: ' + error.message);
+                }
+            }
+        }
+
+        // --- Celebration Modal & Confetti Functions (மாறவில்லை) ---
+        function triggerConfetti() {
+            if (typeof confetti !== 'function') {
+                console.log('Confetti script not loaded');
+                return;
+            }
+            confetti({
+                particleCount: 150,
+                spread: 80,
+                origin: { y: 0.6 }
+            });
+        }
+        function showCelebrationModal(events) {
+            celebrationListEl.innerHTML = ''; 
+            events.forEach(event => {
+                const li = document.createElement('li');
+                let icon = 'fa-solid fa-star'; 
+                if (event.type === 'birthday') {
+                    icon = 'fa-solid fa-cake-candles';
+                } else if (event.type === 'anniversary') {
+                    icon = 'fa-solid fa-gift';
+                }
+                li.innerHTML = `<i class="${icon}"></i> ${event.name}`;
+                celebrationListEl.appendChild(li);
+            });
+            openModal(celebrationModal);
+        }
+        
+        // --- Notification Setup (Snooze Logic) (மாறவில்லை) ---
+        async function setupNotifications() {
+            try {
+                const permission = await Notification.requestPermission();
+                if (permission === 'granted') {
+                    console.log('Notification permission granted.');
+                    
+                    // VAPID KEY சரியாக உள்ளதா என சரிபார்க்கவும்
+                    if (FIREBASE_VAPID_KEY === "YOUR_MESSAGING_VAPID_KEY" || FIREBASE_VAPID_KEY === "") {
+                        console.error("!!! VAPID KEY MISSING !!!");
+                        alert("Error: VAPID Key is missing in dashboard.html. Notifications will not work.");
+                        return;
+                    }
+
+                    const token = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY });
+                    if (token) {
+                        console.log('FCM Token:', token);
+                        await db.collection('users').doc(currentUser.uid).set({
+                            fcmToken: token
+                        }, { merge: true });
+                    }
+                }
+            } catch (err) {
+                console.log('An error occurred while retrieving token. ', err);
+            }
+            
+            messaging.onMessage((payload) => {
+                console.log('Message received in foreground: ', payload);
+                
+                if (reminderSnoozeInterval) {
+                    clearInterval(reminderSnoozeInterval);
+                }
+
+                const modal = document.getElementById('reminder-alarm-modal');
+                const titleEl = document.getElementById('reminder-alarm-title');
+                const bodyEl = document.getElementById('reminder-alarm-body');
+                const modalContent = modal.querySelector('.modal-content');
+
+                titleEl.textContent = payload.notification.title;
+                bodyEl.textContent = payload.notification.body;
+                modal.classList.add('active'); 
+                modalContent.classList.add('shake'); 
+                reminderSound.play(); 
+
+                const SNOOZE_TIME_MS = 1200000; // 20 நிமிடங்கள்
+                // const SNOOZE_TIME_MS = 10000; // 10 வினாடி (Testing)
+
+                reminderSnoozeInterval = setInterval(() => {
+                    console.log('Snooze... re-triggering alarm.');
+                    reminderSound.play(); 
+                    modalContent.classList.remove('shake'); 
+                    void modalContent.offsetWidth; 
+                    modalContent.classList.add('shake'); 
+                }, SNOOZE_TIME_MS);
+            });
+        }
+    </script>
+</body>
+</html>
+

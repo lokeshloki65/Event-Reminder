@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Archived Events - Family Reminders</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.2.1/css/all.min.css">
+    <link rel="stylesheet" href="common.css">
+    <style>
+        /* Copied from dashboard */
+        .event-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            gap: 15px;
+            margin-bottom: 20px;
+            opacity: 0.8;
+        }
+        .event-card-date {
+            background: #888; /* Grey for past */
+            color: var(--text-light);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            font-weight: 700;
+            min-width: 70px;
+        }
+        .event-card-date .day { font-size: 1.8rem; display: block; line-height: 1; }
+        .event-card-date .month { font-size: 0.9rem; display: block; text-transform: uppercase; }
+        .event-card-info h3 { font-size: 1.1rem; }
+        .event-card-info p { font-size: 0.9rem; color: #777; }
+        .event-card-placeholder {
+            text-align: center;
+            padding: 40px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidenav-overlay" id="sidenav-overlay"></div>
+    <nav class="sidenav" id="sidenav">
+        <div class="sidenav-header">
+            <img src="https://via.placeholder.com/70" alt="User" id="nav-user-pic">
+            <h3 id="nav-user-name" data-lang-key="nav_hello">Hello, User</h3>
+            <p id="nav-user-email">user@example.com</p>
+        </div>
+        <ul class="sidenav-menu">
+            <li><a href="dashboard.html"><i class="fa-solid fa-house"></i> <span data-lang-key="nav_dashboard">Dashboard</span></a></li>
+            <li><a href="calendar.html"><i class="fa-solid fa-calendar-days"></i> <span data-lang-key="nav_calendar">Calendar</span></a></li>
+            <li><a href="archive.html"><i class="fa-solid fa-box-archive"></i> <span data-lang-key="nav_archive">Archived Events</span></a></li>
+            <li><a href="profile.html"><i class="fa-solid fa-user-pen"></i> <span data-lang-key="nav_profile">My Profile</span></a></li>
+            <li class="logout-link"><a href="#" id="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> <span data-lang-key="nav_logout">Logout</span></a></li>
+        </ul>
+    </nav>
+
+    <header class="app-header">
+        <div class="app-header-left">
+            <button class="menu-btn" id="menu-btn"><i class="fa-solid fa-bars"></i></button>
+            <h1 data-lang-key="archive_title">Archived Events</h1>
+        </div>
+        <div class="app-header-right">
+            <select id="language-switcher" onchange="changeLanguage()">
+                <option value="en">English</option>
+                <option value="ta">தமிழ்</option>
+            </select>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <div id="archived-events-list">
+            <div class="event-card-placeholder" data-lang-key="loading_events">Loading events...</div>
+        </div>
+    </main>
+
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-messaging-compat.js"></script>
+    
+    <script src="common.js"></script>
+
+    <script>
+        // This function is called by common.js after user is verified
+        function initPage() {
+            fetchArchivedEvents();
+        }
+
+        // This function is called by common.js when language changes
+        function refreshData() {
+            fetchArchivedEvents();
+        }
+        
+        async function fetchArchivedEvents() {
+            const listEl = document.getElementById('archived-events-list');
+            listEl.innerHTML = `<div class="event-card-placeholder">${getLangText('loading_events')}</div>`;
+
+            try {
+                const snapshot = await db.collection('events')
+                                    .where('userId', '==', currentUser.uid)
+                                    .get();
+                
+                const events = [];
+                snapshot.forEach(doc => {
+                    events.push({ id: doc.id, ...doc.data() });
+                });
+                
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+
+                const archivedEvents = events.map(event => {
+                    return { ...event, nextOccasion: getNextOccasion(event.date) };
+                })
+                .filter(event => event.nextOccasion < today) // Only show past
+                .sort((a, b) => b.nextOccasion - a.nextOccasion); // Show most recent past first
+
+                if (archivedEvents.length === 0) {
+                    listEl.innerHTML = `<div class="event-card-placeholder">${getLangText('no_archived_events')}</div>`;
+                    return;
+                }
+
+                listEl.innerHTML = ''; // Clear loading
+                archivedEvents.forEach(event => {
+                    listEl.appendChild(createEventCard(event));
+                });
+
+            } catch (error) {
+                console.error("Error fetching events: ", error);
+                listEl.innerHTML = `<div class="event-card-placeholder">Error loading events.</div>`;
+            }
+        }
+        
+        function getNextOccasion(eventDateStr) {
+            const eventDate = new Date(eventDateStr);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            let nextDate = new Date(today.getFullYear(), eventDate.getMonth(), eventDate.getDate());
+            
+            if (nextDate >= today) {
+                // This year's event hasn't happened yet, so the last one was last year
+                nextDate.setFullYear(today.getFullYear() - 1);
+            }
+            return nextDate;
+        }
+
+        function createEventCard(event) {
+            const card = document.createElement('div');
+            card.className = 'event-card';
+            
+            const lastOccasion = event.nextOccasion; // Already calculated as past
+            const locale = currentLang === 'ta' ? 'ta-IN' : 'en-US';
+            
+            const day = lastOccasion.getDate();
+            const month = lastOccasion.toLocaleDateString(locale, { month: 'short' });
+            const year = lastOccasion.getFullYear();
+
+            card.innerHTML = `
+                <div class="event-card-date">
+                    <span class="day">${day}</span>
+                    <span class="month">${month}</span>
+                </div>
+                <div class="event-card-info">
+                    <h3>${event.name}</h3>
+                    <p>Occurred on: ${year}</p>
+                </div>
+            `;
+            return card;
+        }
+    </script>
+</body>
+</html>
